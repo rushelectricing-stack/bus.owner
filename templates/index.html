@@ -41,8 +41,14 @@
           <input type="text" id="rut" name="rut" placeholder="Ej: 12.345.678-9" required maxlength="12">
         </label>
         <label>
-          Área / Sector (opcional)
-          <input type="text" id="area" name="area" placeholder="Ej: Mantención" maxlength="80">
+          Área / Sector
+          <select id="area" name="area" required>
+            <option value="" disabled selected>Selecciona un área</option>
+            <option value="Aguas y mina">Aguas y mina</option>
+            <option value="PCTR">PCTR</option>
+            <option value="Mineroducto">Mineroducto</option>
+            <option value="Visitas">Visitas</option>
+          </select>
         </label>
         <button type="submit" id="btn-anotarme">Anotarme</button>
       </form>

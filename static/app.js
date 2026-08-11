@@ -95,6 +95,11 @@ form.addEventListener("submit", async (e) => {
     return;
   }
 
+  if (!area) {
+    mostrarError("Selecciona un área");
+    return;
+  }
+
   const res = await fetch("/api/inscribir", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

@@ -119,13 +119,15 @@ label {
   color: var(--texto-sec);
 }
 
-input {
+input,
+select {
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--borde);
   background: var(--bg);
   color: var(--texto);
   font-size: 1rem;
+  font-family: inherit;
 }
 
 button {

@@ -20,6 +20,7 @@ HORA_CIERRE = os.environ.get("HORA_CIERRE", "18:00")
 MAIL_TO = os.environ.get("MAIL_TO", "ejejejeje@gmail.com")
 TZ = ZoneInfo(os.environ.get("TZ_NAME", "America/Santiago"))
 CRON_SECRET = os.environ.get("CRON_SECRET", "")
+AREAS_VALIDAS = ["Aguas y mina", "PCTR", "Mineroducto", "Visitas"]
 
 lock = threading.Lock()
 
@@ -120,6 +121,9 @@ def inscribir():
     rut = validar_rut(rut_crudo)
     if not rut:
         return jsonify({"error": "El RUT ingresado no es válido"}), 400
+
+    if area not in AREAS_VALIDAS:
+        return jsonify({"error": "Selecciona un área válida"}), 400
 
     if not inscripcion_abierta():
         return (
