@@ -1,5 +1,6 @@
 const form = document.getElementById("form-inscripcion");
 const nombreInput = document.getElementById("nombre");
+const rutInput = document.getElementById("rut");
 const areaInput = document.getElementById("area");
 const btnAnotarme = document.getElementById("btn-anotarme");
 const errorMsg = document.getElementById("error-msg");
@@ -48,6 +49,7 @@ async function cargarEstado() {
       tr.innerHTML = `
         <td>${i + 1}</td>
         <td>${escapeHtml(p.nombre)}</td>
+        <td>${escapeHtml(p.rut || "")}</td>
         <td>${escapeHtml(p.area || "")}</td>
         <td><button class="cancelar" data-id="${p.id}">Cancelar</button></td>
       `;
@@ -62,17 +64,41 @@ function escapeHtml(texto) {
   return div.innerHTML;
 }
 
+function rutValido(rut) {
+  const limpio = rut.toUpperCase().replace(/\./g, "").replace(/\s/g, "");
+  const match = limpio.match(/^(\d{1,8})-([\dK])$/);
+  if (!match) return false;
+
+  const cuerpo = match[1];
+  const dv = match[2];
+  let suma = 0;
+  let multiplo = 2;
+  for (let i = cuerpo.length - 1; i >= 0; i--) {
+    suma += parseInt(cuerpo[i], 10) * multiplo;
+    multiplo = multiplo < 7 ? multiplo + 1 : 2;
+  }
+  const resto = 11 - (suma % 11);
+  const dvEsperado = resto === 11 ? "0" : resto === 10 ? "K" : String(resto);
+  return dv === dvEsperado;
+}
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   limpiarMensajes();
 
   const nombre = nombreInput.value.trim();
+  const rut = rutInput.value.trim();
   const area = areaInput.value.trim();
+
+  if (!rutValido(rut)) {
+    mostrarError("El RUT ingresado no es válido. Formato: 12.345.678-9");
+    return;
+  }
 
   const res = await fetch("/api/inscribir", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nombre, area }),
+    body: JSON.stringify({ nombre, rut, area }),
   });
   const data = await res.json();
 

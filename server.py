@@ -60,6 +60,27 @@ def inscripcion_abierta():
     return ahora < cierre
 
 
+def validar_rut(rut):
+    limpio = rut.upper().replace(".", "").replace(" ", "").strip()
+    if "-" not in limpio:
+        return None
+    cuerpo, dv = limpio.rsplit("-", 1)
+    if not cuerpo.isdigit() or len(dv) != 1:
+        return None
+
+    suma = 0
+    multiplo = 2
+    for c in reversed(cuerpo):
+        suma += int(c) * multiplo
+        multiplo = multiplo + 1 if multiplo < 7 else 2
+    resto = 11 - (suma % 11)
+    dv_esperado = "0" if resto == 11 else "K" if resto == 10 else str(resto)
+
+    if dv != dv_esperado:
+        return None
+    return f"{cuerpo}-{dv}"
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -87,10 +108,18 @@ def estado():
 def inscribir():
     data = request.get_json(force=True, silent=True) or {}
     nombre = (data.get("nombre") or "").strip()
+    rut_crudo = (data.get("rut") or "").strip()
     area = (data.get("area") or "").strip()
 
     if not nombre:
         return jsonify({"error": "El nombre es obligatorio"}), 400
+
+    if not rut_crudo:
+        return jsonify({"error": "El RUT es obligatorio"}), 400
+
+    rut = validar_rut(rut_crudo)
+    if not rut:
+        return jsonify({"error": "El RUT ingresado no es válido"}), 400
 
     if not inscripcion_abierta():
         return (
@@ -111,12 +140,16 @@ def inscribir():
         if any(p["nombre"].strip().lower() == nombre.lower() for p in de_manana):
             return jsonify({"error": "Ya estás anotado/a en la lista de mañana"}), 400
 
+        if any(p.get("rut") == rut for p in de_manana):
+            return jsonify({"error": "Ese RUT ya está anotado para mañana"}), 400
+
         if len(de_manana) >= CUPO_TOTAL:
             return jsonify({"error": "No hay cupos disponibles para el viaje de mañana"}), 400
 
         nuevo = {
             "id": f"{int(time.time() * 1000)}-{len(pasajeros)}",
             "nombre": nombre,
+            "rut": rut,
             "area": area,
             "fecha": fecha,
             "creado": ahora_local().isoformat(timespec="seconds"),
@@ -149,13 +182,14 @@ def cancelar(pid):
 def construir_html(fecha, pasajeros):
     if pasajeros:
         filas = "".join(
-            f"<tr><td>{i + 1}</td><td>{p['nombre']}</td><td>{p.get('area', '')}</td></tr>"
+            f"<tr><td>{i + 1}</td><td>{p['nombre']}</td><td>{p.get('rut', '')}</td>"
+            f"<td>{p.get('area', '')}</td></tr>"
             for i, p in enumerate(pasajeros)
         )
         tabla = (
             "<table border='1' cellpadding='6' cellspacing='0' "
             "style='border-collapse:collapse;font-family:sans-serif'>"
-            "<tr><th>#</th><th>Nombre</th><th>Área</th></tr>" + filas + "</table>"
+            "<tr><th>#</th><th>Nombre</th><th>RUT</th><th>Área</th></tr>" + filas + "</table>"
         )
     else:
         tabla = "<p>No hay pasajeros anotados para este viaje.</p>"

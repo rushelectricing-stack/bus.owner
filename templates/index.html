@@ -37,6 +37,10 @@
           <input type="text" id="nombre" name="nombre" placeholder="Ej: Juan Pérez" required maxlength="80">
         </label>
         <label>
+          RUT
+          <input type="text" id="rut" name="rut" placeholder="Ej: 12.345.678-9" required maxlength="12">
+        </label>
+        <label>
           Área / Sector (opcional)
           <input type="text" id="area" name="area" placeholder="Ej: Mantención" maxlength="80">
         </label>
@@ -50,7 +54,7 @@
       <h2>Pasajeros anotados</h2>
       <table id="tabla-pasajeros">
         <thead>
-          <tr><th>#</th><th>Nombre</th><th>Área</th><th></th></tr>
+          <tr><th>#</th><th>Nombre</th><th>RUT</th><th>Área</th><th></th></tr>
         </thead>
         <tbody id="tbody-pasajeros"></tbody>
       </table>
