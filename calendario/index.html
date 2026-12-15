@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Calendario de Turnos</title>
 <meta name="claude:search" content="Calendario mensual en español, semana de lunes a domingo, con feriados en rojo, fases de la luna y el día de hoy marcado. Los días de turno de trabajo en sistema 7x7 se pintan en otro color, con la subida y la bajada señaladas. Se puede cambiar la fecha de subida, los días de trabajo y descanso, el color y la foto de cabecera.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["menu-bar", "notifications"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -53,7 +54,7 @@ h1{margin:0;text-align:center;font-weight:900;font-size:clamp(20px,6vw,30px);let
 .lists li{padding:4px 0;border-bottom:1px solid var(--line)}
 .lists li b{color:var(--ink);display:inline-block;min-width:6.5em;white-space:nowrap}
 .bar{display:flex;align-items:center;gap:10px;padding:8px 10px 14px;border-top:1px solid var(--line)}
-.bar .sp{flex:1}
+.bar{flex-wrap:wrap}.bar .sp{flex:1}
 .tb{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--cell);color:var(--ink);font:700 15px Archivo,sans-serif;cursor:pointer}
 dialog{border:0;border-radius:14px;padding:18px;width:min(92vw,420px);background:var(--cell);color:var(--ink)}
 dialog::backdrop{background:#0008}
@@ -95,6 +96,8 @@ input[type=color]{padding:2px;width:80px}
   <div class="bar">
     <button class="tb pri" id="cfg">Configurar turno</button>
     <span class="sp"></span>
+    <button class="tb" id="inst" hidden>Instalar como app</button>
+    <button class="tb" id="perm" hidden>Avisos y barra de menú</button>
     <button class="tb" id="pic">Cambiar foto</button>
     <input type="file" id="file" accept="image/*" hidden>
   </div>
@@ -263,6 +266,50 @@ $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileRe
 scene();
 try{const p=localStorage.getItem(PKEY);if(p)setPhoto(p)}catch(e){}
 applyColor();render();
+
+// Desktop app: install button, icon, badge, menu bar item, reminder
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  const rr=(X,Y,W,H,R)=>{x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()};
+  rr(16,16,224,224,48);x.fillStyle='#fff';x.fill();
+  x.save();x.clip();x.fillStyle='#1d3a7c';x.fillRect(16,16,224,70);x.fillStyle=cfg.color;x.fillRect(16,170,224,70);x.restore();
+  x.fillStyle='#fff';x.font='800 40px Archivo, Arial, sans-serif';x.textAlign='center';x.fillText('TURNO',128,66);
+  x.fillStyle='#1f437f';x.font='900 84px Archivo, Arial, sans-serif';x.fillText('7x7',128,158);
+  x.fillStyle='#fff';x.font='800 34px Archivo, Arial, sans-serif';x.fillText('▲ ▼',128,218);
+  return c.toDataURL('image/png')}
+function trayIcon(){const c=document.createElement('canvas');c.width=c.height=36;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(4,6,28,26);x.clearRect(7,14,22,15);x.fillRect(10,2,3,7);x.fillRect(23,2,3,7);x.fillRect(10,17,6,5);return c.toDataURL('image/png')}
+function stateText(){const tn=dn(...T),ts=shift(tn);
+  if(ts>=0)return {t:`Turno ${ts+1}/${cfg.w}`,long:`En turno, día ${ts+1} de ${cfg.w}. Bajas el ${fmt(tn-ts+cfg.w-1)}.`,badge:`${ts+1}/${cfg.w}`};
+  const ns=nextStart(tn);return {t:ns!==null?`Sube ${fmt(ns)}`:'Descanso',long:ns!==null?`De descanso. Próxima subida: ${fmt(ns)}.`:'De descanso.',badge:''}}
+let D=null;
+async function desktopSetup(){
+  if(!D?.app)return;
+  D.app.dock.setIcon(drawIcon()).catch(()=>{});
+  D.window.setOptions({width:520,height:980,minWidth:380,minHeight:600}).catch(()=>{});
+  const st=stateText();D.app.dock.setBadge(st.badge).catch(()=>{});
+  let ps={};try{ps=await D.permissions.state()}catch(e){}
+  if(ps['menu-bar']==='granted')setTray();
+  if(ps.notifications==='granted')remind();
+  $('perm').hidden=ps['menu-bar']==='granted'&&ps.notifications==='granted';
+}
+function setTray(){const st=stateText();D.tray.set({icon:trayIcon(),title:st.t,toolTip:st.long,
+  menu:[{label:st.long,enabled:false},{type:'separator'},{label:'Abrir calendario',click:()=>{D.window.show();Y=T[0];M=T[1];render(0)}}]}).catch(()=>{})}
+function remind(){const tn=dn(...T),k='calturno.aviso.'+tn;let done=false;try{done=!!localStorage.getItem(k)}catch(e){}
+  if(done)return;let msg='';
+  if(shift(tn+1)===0)msg=`Mañana subes a turno (${fmt(tn+1)}).`;else if(shift(tn)===0)msg='Hoy subes a turno.';else if(shift(tn)===cfg.w-1)msg='Hoy bajas de turno. ¡Buen descanso!';
+  if(msg)D.notification.show({body:msg}).then(()=>{try{localStorage.setItem(k,'1')}catch(e){}}).catch(()=>{})}
+$('perm').onclick=async()=>{try{const ps=await D.permissions.request(['menu-bar','notifications']);
+  if(ps['menu-bar']==='denied'||ps.notifications==='denied')await D.permissions.manage();}catch(e){}desktopSetup()};
+setInterval(()=>{const n=new Date();if(n.getDate()!==T[2]||n.getMonth()!==T[1]||n.getFullYear()!==T[0]){T[0]=n.getFullYear();T[1]=n.getMonth();T[2]=n.getDate();render();desktopSetup()}},60000);
+(async()=>{
+  if(!window.claude?.use)return;
+  try{D=await window.claude.use('desktop')}catch(e){D=null}
+  if(D?.app){desktopSetup();return}
+  const offer=st=>{const b=$('inst');const open=st==='installed'&&D.install.open;
+    if(open||st==='available'){b.hidden=false;b.textContent=open?'Abrir app':'Instalar como app';b.onclick=()=>D.install[open?'open':'request']().then(offer,()=>{})}
+    else if(st!=='opened'&&st!=='cancelled')b.hidden=true};
+  try{if(D?.install)offer(await D.install.state())}catch(e){}
+})();
 }
 </script>
 </body>
