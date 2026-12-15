@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Calendario de Turnos</title>
-<meta name="claude:search" content="Calendario mensual en español, semana de lunes a domingo, con feriados en rojo, fases de la luna y el día de hoy marcado. Los días de turno de trabajo en sistema 7x7 se pintan en otro color, con la subida y la bajada señaladas. Se puede cambiar la fecha de subida, los días de trabajo y descanso, el color y la foto de cabecera.">
+<meta name="claude:search" content="Calendario mensual en español, semana de lunes a domingo, con feriados en rojo, fases de la luna y el día de hoy marcado. Los días de turno de trabajo en sistema 7x7 se pintan en otro color, con la subida y la bajada señaladas. Se puede cambiar la fecha de subida, los días de trabajo y descanso, el color y la foto de cabecera, que cambia cada mes.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["menu-bar", "notifications"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&display=swap" rel="stylesheet">
@@ -73,6 +73,7 @@ input[type=color]{padding:2px;width:80px}
 <div class="app">
   <div class="photo" id="photo">
     <svg id="scene" viewBox="0 0 960 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+    <img id="mphoto" alt="" hidden>
     <div class="cap" id="cap">Palafitos</div>
   </div>
   <div class="nav">
@@ -99,6 +100,7 @@ input[type=color]{padding:2px;width:80px}
     <button class="tb" id="inst" hidden>Instalar como app</button>
     <button class="tb" id="perm" hidden>Avisos y barra de menú</button>
     <button class="tb" id="pic">Cambiar foto</button>
+    <button class="tb" id="unpic" hidden>Volver a mis fotos</button>
     <input type="file" id="file" accept="image/*" hidden>
   </div>
 </div>
@@ -184,8 +186,14 @@ function moonSvg(q){
   return `<svg viewBox="0 0 40 40">${base}<circle cx="20" cy="20" r="18" fill="${dark}" opacity=".25"/><path d="M20 2 A18 18 0 0 ${left?0:1} 20 38 Z" fill="url(#g${q})" stroke="#888"/></svg>`;
 }
 
+// Fotos del mes: enero=1 ... septiembre=9, octubre vuelve a la 1
+const FOTOS=[{f:'1.jpg',p:'50% 60%'},{f:'2.jpg',p:'50% 35%'},{f:'3.jpg',p:'50% 35%'},{f:'4.jpg',p:'50% 40%'},{f:'5.jpg',p:'60% 50%'},{f:'6.jpg',p:'50% 45%'},{f:'7.jpg',p:'50% 50%'},{f:'8.jpg',p:'50% 40%'},{f:'9.jpg',p:'50% 42%'}];
+let ownPhoto=false;
+function monthPhoto(){if(ownPhoto)return;const i=$('mphoto'),x=FOTOS[M%FOTOS.length];
+  i.onload=()=>{i.hidden=false;$('cap').textContent=''};i.onerror=()=>{i.hidden=true;$('cap').textContent='Palafitos'};
+  i.style.objectPosition=x.p;if(!i.src.endsWith('fotos/'+x.f))i.src='fotos/'+x.f}
 function render(dx){
-  $('title').textContent=`${MES[M]} ${Y}`;
+  $('title').textContent=`${MES[M]} ${Y}`;monthPhoto();
   const first=(new Date(Y,M,1).getDay()+6)%7, days=new Date(Y,M+1,0).getDate();
   const ph=phases(Y,M); const empties=42-days; const inCell=ph.slice(empties);
   const queue=ph.slice(0,empties);
@@ -258,13 +266,14 @@ function scene(){
    ${[420,460,505,540].map((y,i)=>`<path d="M${60+i*90} ${y}h${120+i*20}M${520+i*60} ${y+12}h${90}" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>`).join('')}
    <path d="M120 395h660" stroke="#c9d6cf" stroke-width="3" opacity=".5"/>`;
 }
-function setPhoto(src){const p=$('photo');p.querySelector('img')?.remove();if(src){const i=new Image();i.alt='';i.src=src;p.insertBefore(i,$('cap'));$('cap').textContent=''}else $('cap').textContent='Palafitos'}
+function setPhoto(src){const p=$('photo');p.querySelector('img.own')?.remove();if(src){ownPhoto=true;$('mphoto').hidden=true;const i=new Image();i.alt='';i.className='own';i.src=src;p.insertBefore(i,$('cap'));$('cap').textContent=''}else{ownPhoto=false;monthPhoto()}}
 $('pic').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
   const s=Math.min(1,1000/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-  const url=c.toDataURL('image/jpeg',.82);setPhoto(url);try{localStorage.setItem(PKEY,url)}catch(err){}};im.src=r.result};r.readAsDataURL(f)};
+  const url=c.toDataURL('image/jpeg',.82);setPhoto(url);$('unpic').hidden=false;try{localStorage.setItem(PKEY,url)}catch(err){}};im.src=r.result};r.readAsDataURL(f)};
 scene();
-try{const p=localStorage.getItem(PKEY);if(p)setPhoto(p)}catch(e){}
+try{const p=localStorage.getItem(PKEY);if(p){setPhoto(p);$('unpic').hidden=false}}catch(e){}
+$('unpic').onclick=()=>{try{localStorage.removeItem(PKEY)}catch(e){}$('unpic').hidden=true;setPhoto(null)};
 applyColor();render();
 
 // Desktop app: install button, icon, badge, menu bar item, reminder
